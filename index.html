@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Web Bluetooth Messenger</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; text-align: center; }
+        #log { border: 1px solid #ccc; height: 200px; overflow-y: scroll; margin: 10px 0; padding: 10px; text-align: left; }
+        button { padding: 10px 20px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h2>BLE Messenger</h2>
+    <button id="connect">Connect to Device</button>
+    <div id="log"></div>
+    <input type="text" id="message" placeholder="Type a message...">
+    <button id="send" disabled>Send</button>
+
+    <script>
+      let device, server, characteristic;
+
+// Replace these with your specific BLE Service and Characteristic UUIDs
+const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+      const CHAR_UUID = '0000ffe1-0000-1000-8000-00805f9b34fb';
+const BATTERY_SERVICE_UUID = 0x180F;
+const log = (msg) => {
+    document.getElementById('log').innerHTML += `<div>${msg}</div>`;
+};
+
+document.getElementById('connect').addEventListener('click', async () => {
+    try {
+        log("Requesting Bluetooth Device...");
+        device = await navigator.bluetooth.requestDevice({
+            filters: [{ services: [SERVICE_UUID] }]
+        });
+
+        log("Connecting to GATT Server...");
+        server = await device.gatt.connect();
+
+        log("Getting Service...");
+        const service = await server.getPrimaryService(SERVICE_UUID);
+
+        log("Getting Characteristic...");
+        characteristic = await service.getCharacteristic(CHAR_UUID);
+
+        // Start receiving messages
+        await characteristic.startNotifications();
+        characteristic.addEventListener('characteristicvaluechanged', (event) => {
+            const value = new TextDecoder().decode(event.target.value);
+            log(`<b>Received:</b> ${value}`);
+        });
+
+        document.getElementById('send').disabled = false;
+        log("Connected!");
+    } catch (error) {
+        log(`Error: ${error}`);
+    }
+});
+
+document.getElementById('send').addEventListener('click', async () => {
+    const input = document.getElementById('message');
+    const data = new TextEncoder().encode(input.value);
+    
+    try {
+        await characteristic.writeValue(data);
+        log(`<b>Sent:</b> ${input.value}`);
+        input.value = '';
+    } catch (error) {
+        log(`Send Error: ${error}`);
+    }
+});
+    </script>
+</body>
+</html>
